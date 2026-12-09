@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OPEN//77 Civilian Jobs &amp; Social Commerce</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 1. Click-Through Active Shift Mini-HUD -->
+    <aside id="mini-hud" class="mini-hud hidden" aria-live="polite">
+      <div class="hud-header">
+        <span class="hud-tag">ON DUTY</span>
+        <span id="hud-job-name" class="hud-job">Street Food Stand</span>
+      </div>
+      <div class="hud-metrics">
+        <div class="hud-row"><span>Duty Timer</span><strong id="hud-timer">00:00</strong></div>
+        <div class="hud-row"><span>Earnings</span><strong id="hud-earnings">$0</strong></div>
+        <div class="hud-row"><span>Tent</span><strong id="hud-tent">Not Deployed</strong></div>
+      </div>
+      <div class="hud-hint">F6 Agency &middot; F7 Merchant</div>
+    </aside>
+
+    <!-- 2. Job Agency & Shift Terminal Modal -->
+    <section id="agency-modal" class="modal-backdrop hidden" role="dialog" aria-label="Night City Job Agency">
+      <div class="panel">
+        <header class="panel-header">
+          <div>
+            <div class="eyebrow">NIGHT CITY CIVILIAN REGISTRY // PHASE 0</div>
+            <h1>Civilian Job Agency &amp; Shift Terminal</h1>
+          </div>
+          <div class="header-right">
+            <div class="wallet-pill">Cash: <strong id="agency-cash">$0</strong></div>
+            <div class="wallet-pill">Backend: <strong id="agency-backend">kvp</strong></div>
+            <button id="btn-open-merchant" class="btn btn-secondary">Merchant Dashboard (F7)</button>
+            <button id="btn-close-agency" class="btn btn-ghost">Close [ESC]</button>
+          </div>
+        </header>
+
+        <div id="agency-shift-banner" class="shift-banner hidden">
+          <div>
+            <span class="badge badge-ok">ACTIVE SHIFT</span>
+            <strong id="banner-job-label">Job</strong>
+            <span id="banner-epoch" class="muted">Epoch #1</span>
+          </div>
+          <div class="banner-actions">
+            <button id="btn-spawn-fleet" class="btn btn-cyan">Spawn Fleet Vehicle</button>
+            <button id="btn-return-fleet" class="btn btn-secondary">Return Fleet</button>
+            <button id="btn-test-minigame" class="btn btn-amber">Run Skill Check</button>
+            <button id="btn-clock-out" class="btn btn-danger">Clock Out</button>
+          </div>
+        </div>
+
+        <div id="jobs-grid" class="jobs-grid"></div>
+      </div>
+    </section>
+
+    <!-- 3. Merchant Stock & Tent Dashboard Modal -->
+    <section id="merchant-modal" class="modal-backdrop hidden" role="dialog" aria-label="Merchant Stock and Tent Dashboard">
+      <div class="panel panel-wide">
+        <header class="panel-header">
+          <div>
+            <div class="eyebrow">SOCIAL COMMERCE &amp; SUPPLY CHAIN</div>
+            <h1>Merchant Stock &amp; Tent Dashboard</h1>
+          </div>
+          <div class="header-right">
+            <div class="wallet-pill">Cash: <strong id="merchant-cash">$0</strong></div>
+            <button id="btn-open-agency" class="btn btn-secondary">Job Agency (F6)</button>
+            <button id="btn-close-merchant" class="btn btn-ghost">Close [ESC]</button>
+          </div>
+        </header>
+
+        <div class="tent-bar">
+          <div class="tent-controls">
+            <label for="tent-shop-name">Shop Sign:</label>
+            <input id="tent-shop-name" type="text" maxlength="48" placeholder="Kabuki Midnight Noodles" />
+            <button id="btn-deploy-tent" class="btn btn-cyan">Deploy Street Tent</button>
+            <button id="btn-pack-tent" class="btn btn-danger">Pack Tent</button>
+          </div>
+          <div id="tent-status-label" class="tent-status">No active tent deployed</div>
+        </div>
+
+        <nav class="tabs" aria-label="Merchant Tabs">
+          <button class="tab active" data-tab="inventory">Live Rack / Pantry</button>
+          <button class="tab" data-tab="wholesale">Wholesale Catalogue (64-Item Batches)</button>
+          <button class="tab" data-tab="orders">Supply Chain Tracker</button>
+        </nav>
+
+        <div id="tab-inventory" class="tab-pane active">
+          <div id="inventory-empty" class="empty-state">No inventory stocked yet. Order crates from the Wholesale Catalogue and unpack deliveries.</div>
+          <table id="inventory-table" class="data-table hidden">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Record / SKU</th>
+                <th>Qty</th>
+                <th>Retail Price ($)</th>
+                <th>Update</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="tab-wholesale" class="tab-pane">
+          <div class="wholesale-toolbar">
+            <select id="ws-category">
+              <option value="all">All Categories</option>
+              <option value="streetfood">Street Food Ingredients</option>
+              <option value="stylist">Boutique Garments</option>
+            </select>
+            <select id="ws-slot">
+              <option value="">All Slots</option>
+              <option value="Head">Head</option>
+              <option value="Face">Face</option>
+              <option value="InnerChest">InnerChest</option>
+              <option value="OuterChest">OuterChest</option>
+              <option value="Legs">Legs</option>
+              <option value="Feet">Feet</option>
+            </select>
+            <input id="ws-search" type="text" placeholder="Search SKUs or styles..." />
+            <button id="btn-ws-refresh" class="btn btn-secondary">Filter</button>
+            <div class="pager">
+              <button id="btn-ws-prev" class="btn btn-ghost">Prev</button>
+              <span id="ws-page-info">Page 1 / 1</span>
+              <button id="btn-ws-next" class="btn btn-ghost">Next</button>
+            </div>
+          </div>
+          <div class="wholesale-split">
+            <div id="wholesale-list" class="wholesale-list"></div>
+            <aside class="cart-box">
+              <h3>Wholesale Cart</h3>
+              <div id="cart-items" class="cart-items"></div>
+              <div class="cart-summary">
+                <div>Wholesale: <strong id="cart-wholesale">$0</strong></div>
+                <div>Delivery Fee: <strong id="cart-delivery">$0</strong></div>
+                <div>Total Escrow: <strong id="cart-total">$0</strong></div>
+              </div>
+              <button id="btn-submit-order" class="btn btn-cyan btn-block">Submit Supply Order</button>
+            </aside>
+          </div>
+        </div>
+
+        <div id="tab-orders" class="tab-pane">
+          <div id="orders-list" class="orders-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Reusable Cyberpunk Skill Minigame Host -->
+    <section id="minigame-modal" class="modal-backdrop hidden" role="dialog" aria-label="Skill Minigame">
+      <div class="panel panel-minigame">
+        <header class="panel-header">
+          <div>
+            <div class="eyebrow">TACTILE SKILL CHECK</div>
+            <h2 id="mg-title">Skill Calibration</h2>
+          </div>
+          <button id="btn-mg-cancel" class="btn btn-ghost">Cancel [ESC]</button>
+        </header>
+        <p id="mg-instructions" class="mg-instructions">Lock the indicator inside the target band.</p>
+        <div class="mg-stage">
+          <div class="mg-track">
+            <div id="mg-target-band" class="mg-target-band"></div>
+            <div id="mg-needle" class="mg-needle"></div>
+          </div>
+          <div class="mg-timer-wrap">
+            <div id="mg-timer-bar" class="mg-timer-bar"></div>
+          </div>
+        </div>
+        <div class="mg-actions">
+          <button id="btn-mg-lock" class="btn btn-cyan">Lock Calibration [SPACE]</button>
+          <button id="btn-mg-autopass" class="btn btn-amber hidden">Accessibility Auto-Pass</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="minigames/host.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

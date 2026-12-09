@@ -1,0 +1,8 @@
+.DS_Store
+Thumbs.db
+dist/
+*.zip
+*.log
+open77-client.d.lua
+open77-server.d.lua
+.luarc.json
