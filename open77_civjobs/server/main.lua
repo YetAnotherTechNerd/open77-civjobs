@@ -82,6 +82,7 @@ local function buildPlayerState(playerId)
         stallInventory = inventory,
         supplyOrders = orders,
         fleetVehicle = Core.Fleet.getPlayerVehicle(pid),
+        activeNpcClient = Core.NpcClientele.getActiveClient(pid),
         vendorZones = CivJobsLocations.vendorZones,
         infiniteStock = CivJobsConfig.stalls.infiniteStock == true,
         accessibilityMode = CivJobsConfig.minigames.accessibilityMode == true,
@@ -305,6 +306,41 @@ local function registerNetHandlers()
             safeNotify(pid, "warning", "Rating", tostring(res))
         end
     end)
+
+    Open77.net.on("civjobs:npc:requestClient", function()
+        local pid = source
+        local ok, res = Core.NpcClientele.spawnForWorker(pid, { force = true })
+        if ok then
+            safeNotify(pid, "info", "NPC Client", res.summary)
+        else
+            safeNotify(pid, "warning", "NPC Client", tostring(res))
+        end
+        syncPlayerState(pid)
+    end)
+
+    Open77.net.on("civjobs:npc:serveClient", function(payload)
+        local pid = source
+        local req = type(payload) == "table" and payload or {}
+        local ok, res = Core.NpcClientele.serveClient(pid, req.clientId, req)
+        if ok then
+            safeNotify(pid, "success", "NPC Client Served",
+                ("+$%d (incl. $%d tip)"):format(res.total, res.tip))
+        else
+            safeNotify(pid, "warning", "NPC Client", tostring(res))
+        end
+        syncPlayerState(pid)
+    end)
+
+    Open77.net.on("civjobs:npc:dismissClient", function()
+        local pid = source
+        local ok, res = Core.NpcClientele.dismissClient(pid, "manual")
+        if ok then
+            safeNotify(pid, "info", "NPC Client", "Client dismissed.")
+        else
+            safeNotify(pid, "warning", "NPC Client", tostring(res))
+        end
+        syncPlayerState(pid)
+    end)
 end
 
 -- =========================================================================
@@ -361,6 +397,19 @@ local function registerCommands()
             local tag = args[6]
             local ok, res = Core.Reputation.recordRating(pid, targetId, jobId, score, opId, tag)
             safeNotify(pid, ok and "success" or "warning", "Rating", ok and "Submitted." or tostring(res))
+        elseif sub == "npc" then
+            local action = args[2] and tostring(args[2]):lower() or "spawn"
+            if action == "serve" then
+                local ok, res = Core.NpcClientele.serveClient(pid, nil, { minigameTier = args[3] or "standard" })
+                safeNotify(pid, ok and "success" or "warning", "NPC Client", ok and ("Served +$" .. tostring(res.total)) or tostring(res))
+            elseif action == "dismiss" then
+                local ok, res = Core.NpcClientele.dismissClient(pid, "command")
+                safeNotify(pid, ok and "info" or "warning", "NPC Client", ok and "Dismissed." or tostring(res))
+            else
+                local ok, res = Core.NpcClientele.spawnForWorker(pid, { force = true })
+                safeNotify(pid, ok and "info" or "warning", "NPC Client", ok and res.summary or tostring(res))
+            end
+            syncPlayerState(pid)
         elseif sub == "status" then
             local shift = Core.Duty.getShift(pid)
             local tent = Core.Stalls.getPlayerActiveTent(pid)
@@ -395,6 +444,7 @@ local function startTicker()
         pcall(Core.Stalls.tick, now)
         pcall(Core.SupplyChain.tick, now)
         pcall(Core.Fleet.tick, now)
+        pcall(Core.NpcClientele.tick, now)
         SetTimeout(1000, loop)
     end
     SetTimeout(1000, loop)
@@ -420,11 +470,18 @@ local function registerExports()
     exports("packPlayerTent", function(playerId, stallId)
         return Core.Stalls.packTent(playerId, stallId, "export")
     end)
+    exports("getActiveNpcClient", function(playerId)
+        return Core.NpcClientele.getActiveClient(playerId)
+    end)
+    exports("spawnNpcClientForWorker", function(playerId, opts)
+        return Core.NpcClientele.spawnForWorker(playerId, opts)
+    end)
 end
 
 local function onPlayerLeft(playerId)
     local pid = tonumber(playerId)
     if not pid then return end
+    Core.NpcClientele.onPlayerDropped(pid)
     Core.POS.cancelByPlayer(pid, "disconnect")
     Core.Dispatcher.releaseByPlayer(pid)
     Core.Fleet.onPlayerDropped(pid)
@@ -467,6 +524,7 @@ if type(AddEventHandler) == "function" then
             return
         end
         tickRunning = false
+        Core.NpcClientele.shutdown()
         Core.Duty.shutdown()
         Core.Fleet.shutdown()
         Core.SupplyChain.shutdown()

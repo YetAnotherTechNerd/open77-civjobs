@@ -64,6 +64,7 @@
     var totalEarn = (st.shift.paycheck_earned || 0) + (st.shift.task_earned || 0) + (st.shift.tips_earned || 0);
     el("hud-earnings").textContent = fmtMoney(totalEarn);
     el("hud-tent").textContent = st.activeTent ? st.activeTent.shop_name : "Not Deployed";
+    el("hud-npc").textContent = st.activeNpcClient ? st.activeNpcClient.summary : "Waiting / Open";
   }
 
   function renderAgency(st) {
@@ -72,13 +73,30 @@
     el("agency-backend").textContent = st.backend || "kvp";
 
     var banner = el("agency-shift-banner");
+    var npcBanner = el("npc-client-banner");
+    var btnReqNpc = el("btn-request-npc");
+    var btnServeNpc = el("btn-serve-npc");
+    var btnDismissNpc = el("btn-dismiss-npc");
     if (st.shift && st.shift.status === "active") {
       banner.classList.remove("hidden");
       var activeJob = (st.jobs || []).find(function (j) { return j.id === st.shift.job_id; });
       el("banner-job-label").textContent = activeJob ? activeJob.label : st.shift.job_id;
       el("banner-epoch").textContent = "Epoch #" + String(st.workEpoch || 1);
+      if (st.activeNpcClient) {
+        npcBanner.textContent = "Active NPC Client: " + String(st.activeNpcClient.summary || "");
+        npcBanner.classList.remove("hidden");
+        btnReqNpc.classList.add("hidden");
+        btnServeNpc.classList.remove("hidden");
+        btnDismissNpc.classList.remove("hidden");
+      } else {
+        npcBanner.classList.add("hidden");
+        btnReqNpc.classList.remove("hidden");
+        btnServeNpc.classList.add("hidden");
+        btnDismissNpc.classList.add("hidden");
+      }
     } else {
       banner.classList.add("hidden");
+      npcBanner.classList.add("hidden");
     }
 
     var grid = el("jobs-grid");
@@ -324,6 +342,15 @@
   el("btn-clock-out").addEventListener("click", function () { emitEvent("clockOut"); });
   el("btn-spawn-fleet").addEventListener("click", function () { emitEvent("spawnFleet", { tierIndex: 1 }); });
   el("btn-return-fleet").addEventListener("click", function () { emitEvent("returnFleet"); });
+  el("btn-request-npc").addEventListener("click", function () { emitEvent("requestNpcClient"); });
+  el("btn-serve-npc").addEventListener("click", function () {
+    var st = appState.playerState;
+    emitEvent("serveNpcClient", {
+      clientId: st && st.activeNpcClient ? st.activeNpcClient.clientId : null,
+      minigameTier: "standard"
+    });
+  });
+  el("btn-dismiss-npc").addEventListener("click", function () { emitEvent("dismissNpcClient"); });
   el("btn-test-minigame").addEventListener("click", function () { emitEvent("startMinigame", { gameType: "grill" }); });
 
   el("btn-deploy-tent").addEventListener("click", function () {

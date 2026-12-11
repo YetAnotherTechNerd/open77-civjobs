@@ -263,6 +263,39 @@ CivJobsConfig = {
         tokenTtlSec = 45,
     },
 
+    -- Built-in NPC Clientele fallback across all 7 jobs when no live player uses the service
+    npcClientele = {
+        enabled = true,
+        idleBeforeSpawnSec = 45,    -- Seconds without live interaction before spawning an NPC client
+        maxActivePerWorker = 1,
+        maxGlobalNpcs = 24,
+        clientTimeoutSec = 180,     -- NPC leaves cleanly if ignored
+        npcPayoutMultiplier = 0.80, -- Keeps live player RP more rewarding than NPC jobs
+        npcRecords = {
+            "Character.AsianFemale",
+            "Character.AsianMale",
+            "Character.CitizenRichFemale",
+            "Character.CitizenRichMale",
+            "Character.CitizenRichFemaleCasual",
+            "Character.CitizenRichMaleCasual",
+            "Character.CitizenAldecaldosFemale",
+            "Character.CitizenAldecaldosMale",
+            "Character.CitizenBikerFemale",
+            "Character.CitizenBikerMale",
+            "Character.Arasaka_Coworker",
+            "Character.CitizenArasakaHatoCorpoMale",
+        },
+        perJob = {
+            streetfood = { enabled = true, requireDeployedTent = true,  basePayout = 55,  tipMax = 15 },
+            stylist    = { enabled = true, requireDeployedTent = true,  basePayout = 140, tipMax = 35 },
+            retrieval  = { enabled = true, requireDeployedTent = false, basePayout = 145, tipMax = 20 },
+            delivery   = { enabled = true, requireDeployedTent = false, basePayout = 125, tipMax = 20 },
+            utility    = { enabled = true, requireDeployedTent = false, basePayout = 155, tipMax = 25 },
+            cab        = { enabled = true, requireDeployedTent = false, basePayout = 135, tipMax = 30 },
+            industrial = { enabled = true, requireDeployedTent = false, basePayout = 165, tipMax = 25 },
+        },
+    },
+
     ui = {
         agencyKey = "F6",
         merchantKey = "F7",

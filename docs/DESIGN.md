@@ -110,6 +110,7 @@ flowchart LR
 | **`reputation_manager`** | `server/core/reputation.lua` | Tracks Uber-style per-job reputation: 1–5 star customer ratings, completed vs. cancelled jobs (reliability %), optional service tags, and dynamic tiers (**Low Rated**, **New**, **Verified**, **Top Rated**, **Premier**) that gate executive fleet vehicles, paycheck multipliers, rack capacity, and stylist commission caps. |
 | **`fleet_manager`** | `server/core/fleet.lua` | Spawns company vehicles with `Open77.vehicles.create`, binds them by license plate + `workEpoch`, collects optional refundable deposits, applies `open77_fuel` / damage deductions on return, and despawns abandoned fleet vehicles after configurable idle or disconnect timeouts. |
 | **`contract_dispatcher`** | `server/core/dispatcher.lua` | Maintains live contract pools for parcel lockers, utility faults, cab hails, and vehicle recovery requests alongside supply-chain retrieval/delivery dispatches; enforces exclusive target claiming and district surge multipliers. |
+| **`npc_clientele`** | `server/core/npc_clientele.lua` | Spawns and settles Night City NPC customers, walk-in stylists' shoppers, dock manifests, parcel drops, SCSM callers, cab hails, and breakdown calls (`Open77.npcs`) across all 7 tracks whenever no live players are using a worker's service. |
 | **`social_pos`** | `server/core/pos.lua` | Wraps `Open77.playerInteractions` into a reusable two-player point-of-sale flow: creates an itemized offer (`opId`, subtotal, tip, house/society split), validates proximity, stock availability, and `workEpoch` before settling, and guarantees rollback if either party declines, disconnects, or clocks out. |
 
 ### Reputation & Rating System (Uber-Style, No XP)
@@ -172,7 +173,7 @@ Following least-privilege rules from `permissions.json`, `open77_civjobs` reques
 
 - **Server & Shared:** `network.events`, `database.access`, `state.write`, `runtime.commands`, `world.vehicles`, `world.vehicles.appearance`, `world.props`, `world.effects`, `players.interactions.control`, `players.attachments.control`
 - **Client:** `network.events`, `map.control`, `map.read`, `webui.cursor`, `webui.modal`
-- **Optional (only if NPC passenger/customer fallback is enabled):** `world.npcs`
+- **NPC Clientele (`world.npcs`):** Built-in across all 7 jobs via `npc_clientele` (`Open77.npcs`, toggleable in `shared/config.lua`) so workers never sit idle without player traffic.
 
 ---
 
@@ -190,7 +191,7 @@ Following least-privilege rules from `permissions.json`, `open77_civjobs` reques
   - Customers browse the live menu (`E` prompt), place orders with optional tips, and chat over proximity voice while watching the grill.
   - Cook triggers **Serve Order** -> `Open77.playerInteractions.request` shows dish, quality tier, price, and tip (`Y`/`N`). On accept, `social_pos` settles payment atomically, grants a held drink/food item (`Open77.heldItems`), and lets the customer eat standing, walking, or seated on `open77_seating` / `open77_furniture`.
 - **Reputation & Service Tiers:** High star ratings and reliability (**Top Rated** / **Premier**) unlock larger tent footprints, signature specials, expanded pass trays, and higher paycheck multipliers.
-- **Low-Pop / Solo Fallback:** *Corporate Catering & Wholesale Prep* — cooks can box bulk meal crates for courier pickup or wholesale turn-in when no live customers are nearby (plus optional `infiniteStock` server mode).
+- **Low-Pop / Solo Fallback:** Built-in **NPC Food Customers** (`Open77.npcs`) automatically walk up to deployed food tents when no live players order, ordering dishes that consume real stocked pantry ingredients (or `infiniteStock` if enabled) and paying out with minigame-scaled tips (without affecting 1–5★ reputation)—plus *Corporate Catering & Wholesale Prep* meal crates.
 - **Key OPEN//77 APIs:** `open77_actions`, `open77_containers`, `Open77.props`, `Open77.playerInteractions`, `Open77.effects`, `Open77.heldItems`, `open77_seating`, `open77_appearance`.
 
 ---
@@ -251,7 +252,7 @@ sequenceDiagram
 
 - **WebUI Catalogue Streaming:** Because Lua-to-WebUI events enforce a 1,024-value payload limit, both the Wholesale Ordering Dashboard and the Stylist Lookbook paginate `Open77.clothing` records in **64-item batches** filtered by slot (`Head`, `Face`, `InnerChest`, `OuterChest`, `Legs`, `Feet`, `Outfit`), body family, and style tags.
 - **Reputation & Service Tiers:** **Top Rated** and **Premier** stylists unlock larger tent rack capacities (`20–24` SKUs), higher stylist commission caps (`10% -> 25%`), and VIP wholesale access.
-- **Low-Pop / Solo Fallback:** *Fixer & Agency Lookbook Commissions* — stylists curate outfits from their rack for NPC client briefs, plus optional `infiniteStock` server mode when testing or running solo.
+- **Low-Pop / Solo Fallback:** Built-in **NPC Boutique Shoppers** (`Open77.npcs`) walk onto the tent's fitting pad, request stocked rack garments, equip purchased items via `Open77.npcs.setEquipment`, and pay retail + minigame-scaled tips (without affecting 1–5★ reputation)—alongside *Fixer & Agency Lookbook Commissions* and optional `infiniteStock`.
 - **Key OPEN//77 APIs:** `open77_appearance`, `Open77.clothing`, `Open77.props`, `Open77.playerInteractions`, `open77_contextmenu`, `open77_zones`, `open77_groundcircle`, `Open77.webui`.
 
 ---
@@ -267,7 +268,7 @@ sequenceDiagram
 - **Social / Multiplayer Mechanics:**
   - Directly unblocks player-run Boutiques and Food Stands waiting on wholesale stock; co-op dock loaders and drivers share bulk-manifest speed bonuses.
 - **Reputation & Service Tiers:** Light Pickup Haul -> Box Truck Multi-Pallet (**Verified**) -> Heavy Flatbed Freight & High-Value Corpo Garment Contracts (**Top Rated**).
-- **Low-Pop / Solo Fallback:** Always has standing depot-restock manifests even when no player merchants are online.
+- **Low-Pop / Solo Fallback:** Built-in **NPC Dock Foremen** (`Open77.npcs`) always post standing wholesale retrieval manifests from docks to regional depots even when no player merchants have open orders.
 - **Key OPEN//77 APIs:** `open77_actions`, `Open77.vehicles`, `Open77.props`, `Open77.map`, `open77_blips`, `open77_worldui`.
 
 ---
@@ -283,7 +284,7 @@ sequenceDiagram
 - **Social / Multiplayer Mechanics:**
   - Face-to-face merchant hand-offs earn an express tip bonus and mutual RP ratings; if a merchant is momentarily away from their tent, crates still land safely on their mat (linked to `stall_id`) or refund cleanly on timeout.
 - **Reputation & Service Tiers:** Scooter Express -> Multi-Stop Van Courier (**Top Rated**) -> Priority Tent Logistics & Fragile VIP Drops.
-- **Low-Pop / Solo Fallback:** Continuous Megabuilding parcel-locker and corporate office drops when no merchant crates are staged.
+- **Low-Pop / Solo Fallback:** Built-in **NPC Parcel Recipients** (`Open77.npcs`) continuously generate Megabuilding parcel-locker and resident storefront deliveries when no player merchant crates are staged.
 - **Key OPEN//77 APIs:** `open77_actions` (carrying), `Open77.vehicles`, `Open77.props`, `Open77.map`, `open77_blips`, `open77_worldui`.
 
 ---
@@ -299,7 +300,7 @@ sequenceDiagram
   - **Dual-Terminal Co-Op Substations:** High-payout grid faults require two utility techs to synchronize breakers within a shared window.
   - Techs can also respond to service calls on malfunctioning player Food Stand grills or Boutique holo-displays.
 - **Reputation & Service Tiers:** Kiosk/SCSM Tech -> Service Truck & High-Voltage Substation Co-Op (**Top Rated**) -> Emergency City Outage Response.
-- **Low-Pop / Solo Fallback:** Continuous procedural city-grid maintenance queue.
+- **Low-Pop / Solo Fallback:** Built-in **NPC Shopkeeper & Municipal Callers** (`Open77.npcs`) continuously feed SCSM and relay repair dispatches when no player tents need servicing.
 - **Key OPEN//77 APIs:** `open77_devices`, `open77_actions`, `Open77.effects`, `Open77.vehicles`, `open77_blips`, `open77_icons`, `Open77.webui`.
 
 ---
@@ -316,7 +317,7 @@ sequenceDiagram
   - Live fare ticks in the Mini-HUD; settles automatically on drop-off (`>= 100 m`) with 1–5 star driver rating (`/civjobs rate <playerId> <1-5> [opId] [jobId] [tag]`) and optional tip.
   - Executive Chauffeur tier (**Premier** `>= 4.80★` rating) unlocks multi-stop VIP charter bookings and `Chevalier Emperor` limos.
 - **Reputation & Service Tiers:** Standard City Cab -> Executive Sedan (**Top Rated**) -> `Chevalier Emperor` Chauffeur (**Premier**).
-- **Low-Pop / Solo Fallback:** Optional `open77_npcs` passenger pickups or scheduled metro-connector shuttle checkpoints (configurable; respects `world.npcs` toggle).
+- **Low-Pop / Solo Fallback:** Built-in **NPC Street-Hail Passengers** (`Open77.npcs`) spawn at Night City plazas and pay fares + minigame-scaled tips whenever no player passengers are hailing (only live player passengers submit 1–5★ ratings).
 - **Key OPEN//77 APIs:** `Open77.vehicles` (`getPosition`, `getPlayerSeat`), `Open77.map`, `open77_blips`, `open77_notifications`, `open77_npcs` (optional).
 
 ---
@@ -332,7 +333,7 @@ sequenceDiagram
   - Players whose vehicles are disabled or out of fuel (`open77_fuel`) can request roadside recovery or fuel delivery.
   - Co-op salvage crews share wreck-yard clearing bonuses; drivers and loaders split freight payouts.
 - **Reputation & Service Tiers:** Street Sweeper / Yard Pickup -> Recovery Truck (**Top Rated**) -> Heavy Container Hauler (**Premier**).
-- **Low-Pop / Solo Fallback:** Fully playable solo via dumpster routes, regrowing wreck nodes, and abandoned-vehicle recovery dispatches.
+- **Low-Pop / Solo Fallback:** Built-in **NPC Stranded Motorists & Yard Callers** (`Open77.npcs`) provide continuous breakdown recovery, dumpster route, and regrowing wreck salvage dispatches.
 - **Key OPEN//77 APIs:** `open77_containers`, `open77_actions`, `open77_contextmenu`, `Open77.vehicles`, `Open77.props`.
 
 > [!WARNING]
@@ -551,6 +552,7 @@ open77_civjobs/
 │   │   ├── reputation.lua    -- Uber-like 1-5 star ratings, reliability %, service tiers
 │   │   ├── fleet.lua
 │   │   ├── dispatcher.lua
+│   │   ├── npc_clientele.lua -- Built-in NPC customers/contracts across all 7 jobs
 │   │   └── pos.lua
 │   ├── bridges/
 │   │   ├── economy.lua
@@ -636,6 +638,7 @@ permissions {
     "world.vehicles.appearance",
     "world.props",
     "world.effects",
+    "world.npcs",
     "players.interactions.control",
     "players.attachments.control",
     "map.control",
@@ -675,6 +678,8 @@ server_exports {
     "getPlayerShift",
     "getJobReputation",
     "recordJobRating",
+    "getActiveNpcClient",
+    "spawnNpcClientForWorker",
     "isOnDuty",
     "createSupplyOrder",
     "getSupplyOrders",

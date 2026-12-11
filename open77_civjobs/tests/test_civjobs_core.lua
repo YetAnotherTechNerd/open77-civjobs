@@ -12,6 +12,7 @@ end
 -- =========================================================================
 
 local fakeUnix = 1760000000
+local mockSqlCalls = {}
 local fakeMs = 100000
 local kvpStore = {}
 local spawnedProps = {}
@@ -22,7 +23,9 @@ local tempOutfits = {}
 local runningResources = { open77_appearance = "running" }
 local mockPositions = {}
 local mockSqlReady = false
-local mockSqlCalls = {}
+local spawnedNpcs = {}
+local nextNpcId = 1
+local npcEquipmentLog = {}
 
 GetCurrentResourceName = function() return "open77_civjobs" end
 GetResourceState = function(name) return runningResources[name] or "missing" end
@@ -147,6 +150,28 @@ Open77 = {
         emitClient = function() end,
         on = function() end,
     },
+    npcs = {
+        damage = { invulnerable = 2 },
+        create = function(def)
+            local id = nextNpcId
+            nextNpcId = nextNpcId + 1
+            spawnedNpcs[id] = def
+            return id
+        end,
+        remove = function(id)
+            local existed = spawnedNpcs[id] ~= nil
+            spawnedNpcs[id] = nil
+            return existed
+        end,
+        setEquipment = function(id, eq)
+            npcEquipmentLog[id] = eq
+            return true
+        end,
+        tasks = {
+            moveTo = function() return true end,
+            traffic = function() return true end,
+        },
+    },
 }
 
 -- Load all shared, bridge, and server core modules in manifest order
@@ -166,6 +191,7 @@ loadChunk("server/core/stalls.lua")
 loadChunk("server/core/supply_chain.lua")
 loadChunk("server/core/fleet.lua")
 loadChunk("server/core/dispatcher.lua")
+loadChunk("server/core/npc_clientele.lua")
 loadChunk("server/core/pos.lua")
 loadChunk("server/core/minigames.lua")
 
@@ -449,6 +475,8 @@ test("Disconnect auto-pack preserves stock, and server/main.lua + client/* boot 
     assert(type(registeredExports.getPlayerShift) == "function", "getPlayerShift export registered")
     assert(type(registeredExports.getJobReputation) == "function", "getJobReputation export registered")
     assert(type(registeredExports.recordJobRating) == "function", "recordJobRating export registered")
+    assert(type(registeredExports.getActiveNpcClient) == "function", "getActiveNpcClient export registered")
+    assert(type(registeredExports.spawnNpcClientForWorker) == "function", "spawnNpcClientForWorker export registered")
     assert(type(registeredExports.createSupplyOrder) == "function", "createSupplyOrder export registered")
     assert(type(registeredExports.getStallInventory) == "function", "getStallInventory export registered")
     for _, fn in ipairs(eventHandlers["onResourceStop"] or {}) do fn("open77_civjobs") end
@@ -490,6 +518,70 @@ test("Disconnect auto-pack preserves stock, and server/main.lua + client/* boot 
     assert(focusHeld == true)
     for _, fn in ipairs(eventHandlers["onClientResourceStop"] or {}) do fn("open77_civjobs") end
     assert(focusHeld == false, "onClientResourceStop releases WebUI focus ledger")
+end)
+
+test("NPC Clientele supports all 7 jobs, deducts merchant stock, equips stylist NPCs, and cleans up on clock-out", function()
+    -- Ensure clean NPC slate
+    for id in pairs(spawnedNpcs) do spawnedNpcs[id] = nil end
+    local plaza = CivJobsLocations.vendorZones[2].center -- Japantown Promenade
+
+    -- 1. Street Food Stand: requires deployed tent + stocked ingredient
+    CivJobs.Core.Duty.clockIn(11, "streetfood")
+    local okFoodNoTent, errFoodNoTent = CivJobs.Core.NpcClientele.spawnForWorker(11, { force = true })
+    assert(not okFoodNoTent and errFoodNoTent == "deployed_tent_required", "streetfood NPC requires deployed tent")
+
+    local okDeployFood, foodTent = CivJobs.Core.Stalls.deployTent(11, "streetfood", { x = plaza.x, y = plaza.y, z = plaza.z }, 0, "Noodle Bar")
+    assert(okDeployFood)
+    local okNoStock, errNoStock = CivJobs.Core.NpcClientele.spawnForWorker(11, { force = true })
+    assert(not okNoStock and errNoStock == "stall_out_of_ingredients", "streetfood NPC requires stocked ingredients")
+
+    CivJobs.Core.Stalls.addStock(foodTent.stall_id, "ingredient", "ing_ramen_pack", 2, 25)
+    local okFoodNpc, foodClient = CivJobs.Core.NpcClientele.spawnForWorker(11, { force = true })
+    assert(okFoodNpc and foodClient.npcId and spawnedNpcs[foodClient.npcId], "streetfood NPC spawned")
+
+    local cashBeforeFood = CivJobs.Bridges.Economy.getBalance(11, "cash")
+    local okServeFood, foodRes = CivJobs.Core.NpcClientele.serveClient(11, foodClient.clientId, { minigameTier = "masterwork" })
+    assert(okServeFood and foodRes.tip == CivJobsConfig.npcClientele.perJob.streetfood.tipMax and CivJobs.Bridges.Economy.getBalance(11, "cash") == cashBeforeFood + foodRes.total, "food NPC served with full masterwork tip")
+    assert(CivJobs.Core.Reputation.getReputation(11, "streetfood").rating_count == 0, "NPC clients must not affect star ratings")
+    local foodInvAfter = CivJobs.Core.Stalls.getInventory(foodTent.stall_id)
+    assert(foodInvAfter[1].quantity == 1, "serving streetfood NPC deducts 1 ingredient unit from pantry")
+    CivJobs.Core.Duty.clockOut(11, "test_done")
+
+    -- 2. Boutique & Stylist: picks stocked garment and equips it onto the NPC
+    CivJobs.Core.Duty.clockIn(12, "stylist")
+    local okDeploySty, styTent = CivJobs.Core.Stalls.deployTent(12, "stylist", { x = plaza.x + 12, y = plaza.y, z = plaza.z }, 0, "Chrome Couture")
+    assert(okDeploySty)
+    CivJobs.Core.Stalls.addStock(styTent.stall_id, "garment", "Items.Jacket_01_basic_01", 2, 320)
+    local okStyNpc, styClient = CivJobs.Core.NpcClientele.spawnForWorker(12, { force = true })
+    assert(okStyNpc and styClient.itemRecord == "Items.Jacket_01_basic_01", "stylist NPC requests stocked rack garment")
+    local okServeSty, styRes = CivJobs.Core.NpcClientele.serveClient(12, styClient.clientId, { minigameTier = "fail" })
+    assert(okServeSty and styRes.tip == 0, "failed minigame grants 0 NPC tip")
+    assert(CivJobs.Core.Reputation.getReputation(12, "stylist").rating_count == 0, "stylist NPC must not affect star ratings")
+    assert(npcEquipmentLog[styClient.npcId] and npcEquipmentLog[styClient.npcId].OuterChest == "Items.Jacket_01_basic_01", "purchased garment equipped on NPC")
+    CivJobs.Core.Duty.clockOut(12, "test_done")
+
+    -- 3. Remaining 5 jobs (retrieval, delivery, utility, cab, industrial) + idle auto-spawn & clock-out cleanup
+    for idx, jobId in ipairs({ "retrieval", "delivery", "utility", "cab", "industrial" }) do
+        local workerId = 20 + idx
+        local okIn = CivJobs.Core.Duty.clockIn(workerId, jobId)
+        assert(okIn, "clock in " .. jobId)
+
+        -- Simulate worker waiting without live player customers -> NpcClientele.tick spawns NPC client automatically
+        fakeUnix = fakeUnix + (CivJobsConfig.npcClientele.idleBeforeSpawnSec or 45) + 2
+        CivJobs.Core.NpcClientele.tick(fakeUnix)
+        local active = CivJobs.Core.NpcClientele.getActiveClient(workerId)
+        assert(active and active.jobId == jobId and spawnedNpcs[active.npcId], "idle tick spawned NPC client for " .. jobId)
+
+        local okSrv, srvRes = CivJobs.Core.NpcClientele.serveClient(workerId, active.clientId, { minigameTier = "standard" })
+        assert(okSrv and srvRes.total > 0 and srvRes.tip > 0, "served NPC client with standard tip for " .. jobId)
+        assert(CivJobs.Core.Reputation.getReputation(workerId, jobId).rating_count == 0, "NPC client must not alter rating_count for " .. jobId)
+
+        -- Spawn a second NPC and verify clockOut cleans up NPC entity with zero leaks
+        local okSecond, secondClient = CivJobs.Core.NpcClientele.spawnForWorker(workerId, { force = true })
+        assert(okSecond and spawnedNpcs[secondClient.npcId], "second NPC spawned for " .. jobId)
+        CivJobs.Core.Duty.clockOut(workerId, "test_done")
+        assert(spawnedNpcs[secondClient.npcId] == nil, "clockOut despawned NPC entity cleanly for " .. jobId)
+    end
 end)
 
 print(("All %d open77_civjobs Phase 0 tests passed!"):format(passed))

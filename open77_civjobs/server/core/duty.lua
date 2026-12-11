@@ -65,6 +65,10 @@ function Duty.getShift(playerId)
     return activeShifts[pid]
 end
 
+function Duty.listActiveShifts()
+    return activeShifts
+end
+
 function Duty.isOnDuty(playerId, jobId)
     local shift = Duty.getShift(playerId)
     if not shift or shift.status ~= "active" then
@@ -192,6 +196,9 @@ function Duty.clockOut(playerId, reason)
     end
     if CivJobs.Core.Stalls and CivJobs.Core.Stalls.onPlayerClockOut then
         CivJobs.Core.Stalls.onPlayerClockOut(pid, reason)
+    end
+    if CivJobs.Core.NpcClientele and CivJobs.Core.NpcClientele.onPlayerClockOut then
+        CivJobs.Core.NpcClientele.onPlayerClockOut(pid)
     end
 
     return true, shift

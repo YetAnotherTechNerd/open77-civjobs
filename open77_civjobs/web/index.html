@@ -18,6 +18,7 @@
         <div class="hud-row"><span>Duty Timer</span><strong id="hud-timer">00:00</strong></div>
         <div class="hud-row"><span>Earnings</span><strong id="hud-earnings">$0</strong></div>
         <div class="hud-row"><span>Tent</span><strong id="hud-tent">Not Deployed</strong></div>
+        <div class="hud-row"><span>Client</span><strong id="hud-npc">Waiting...</strong></div>
       </div>
       <div class="hud-hint">F6 Agency &middot; F7 Merchant</div>
     </aside>
@@ -47,10 +48,14 @@
           <div class="banner-actions">
             <button id="btn-spawn-fleet" class="btn btn-cyan">Spawn Fleet Vehicle</button>
             <button id="btn-return-fleet" class="btn btn-secondary">Return Fleet</button>
+            <button id="btn-request-npc" class="btn btn-cyan">Request NPC Client</button>
+            <button id="btn-serve-npc" class="btn btn-amber hidden">Serve NPC</button>
+            <button id="btn-dismiss-npc" class="btn btn-ghost hidden">Dismiss NPC</button>
             <button id="btn-test-minigame" class="btn btn-amber">Run Skill Check</button>
             <button id="btn-clock-out" class="btn btn-danger">Clock Out</button>
           </div>
         </div>
+        <div id="npc-client-banner" class="muted hidden" style="margin: 0 0 10px 0;"></div>
 
         <div id="jobs-grid" class="jobs-grid"></div>
       </div>

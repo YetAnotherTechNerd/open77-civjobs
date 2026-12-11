@@ -4,7 +4,8 @@ Modular civilian careers, player-deployed street tents, merchant wholesale order
 
 ## Status
 
-- **Phase 0 (Implemented):** Core resource skeleton, `open77.lua` manifest, SQL (`001_civjobs.sql`) + `Open77.kvp` fallback persistence, 5 framework bridge adapters (`persistence`, `jobs_identity`, `economy`, `inventory_needs`, `wardrobe`), server core engines (`reputation`, `duty`, `stalls`, `supply_chain`, `fleet`, `dispatcher`, `pos`, `minigames`), client core controllers, offline-bundled WebUI SPA (Job Agency, Merchant Stock & Tent Dashboard, Active Shift Mini-HUD, Minigame Host), and unit test suite (`tests/test_civjobs_core.lua`).
+- **Phase 0 (Implemented):** Core resource skeleton, `open77.lua` manifest, SQL (`001_civjobs.sql`) + `Open77.kvp` fallback persistence, 5 framework bridge adapters (`persistence`, `jobs_identity`, `economy`, `inventory_needs`, `wardrobe`), server core engines (`reputation`, `duty`, `stalls`, `supply_chain`, `fleet`, `dispatcher`, `npc_clientele`, `pos`, `minigames`), client core controllers, offline-bundled WebUI SPA (Job Agency, Merchant Stock & Tent Dashboard, Active Shift Mini-HUD, Minigame Host), and unit test suite (`tests/test_civjobs_core.lua`).
+- **Built-In NPC Clientele (All 7 Jobs):** Every job track automatically spawns Night City NPC customers, shoppers, dock foremen, parcel recipients, SCSM callers, cab hails, and breakdown motorists (`Open77.npcs`) whenever no live players are using your service—respecting real stall inventory and paying out with minigame-scaled tips (only live players affect 1–5★ reputation ratings).
 - **Phases 1–4:** Job-track gameplay extensions (`streetfood`, `stylist`, `retrieval`, `delivery`, `utility`, `cab`, `industrial`), live `open77_appearance` fitting sessions, and walked Night City coordinates.
 
 ## Reputation (Uber-Style, No XP)
@@ -37,6 +38,7 @@ Ratings are limited to one per transaction, self-ratings are blocked, and repeat
 - `/civjobs tent deploy [shopName]` — Deploy a street tent inside an approved vendor zone.
 - `/civjobs tent pack` — Pack up your active street tent (preserving all rack/pantry inventory).
 - `/civjobs rate <playerId> <1-5> [opId] [jobId] [tag]` — Submit an Uber-style 1–5 star rating for a completed service.
+- `/civjobs npc [spawn|serve|dismiss]` — Request, serve, or dismiss an NPC client for your active shift.
 - `/civjobs status` — Print current shift, work epoch, active tent, and persistence backend.
 
 ## Verification

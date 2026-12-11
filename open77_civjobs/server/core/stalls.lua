@@ -267,6 +267,9 @@ function Stalls.packTent(playerId, stallId, reason)
     -- All civjobs_stall_inventory records remain untouched so stock persists across pack-up/redeploy!
     Persistence().saveStall(stall)
     disconnectTimers[stall.owner_key] = nil
+    if pid and CivJobs.Core.NpcClientele and CivJobs.Core.NpcClientele.onTentPacked then
+        CivJobs.Core.NpcClientele.onTentPacked(pid)
+    end
     return true, stall
 end
 

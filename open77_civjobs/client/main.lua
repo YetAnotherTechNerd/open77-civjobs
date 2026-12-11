@@ -124,6 +124,12 @@ local function onWebUiEvent(ev)
         CivJobsClient.Minigames.handleSubmit(ev, setFocusHolder)
     elseif t == "cancelMinigame" then
         CivJobsClient.Minigames.cancel(sendToPage, setFocusHolder)
+    elseif t == "requestNpcClient" then
+        Open77.net.emitServer("civjobs:npc:requestClient")
+    elseif t == "serveNpcClient" then
+        Open77.net.emitServer("civjobs:npc:serveClient", ev)
+    elseif t == "dismissNpcClient" then
+        Open77.net.emitServer("civjobs:npc:dismissClient")
     elseif t == "focusZone" and ev.pos then
         CivJobsClient.MapBlips.focusLocation(ev.pos)
     end
