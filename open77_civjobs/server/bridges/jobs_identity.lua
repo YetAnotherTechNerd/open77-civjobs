@@ -71,6 +71,12 @@ function J.getDisplayName(playerId, viewerId)
         end
         return ("Citizen #%d"):format(pid)
     end
+    if isResourceRunning("rp_identity") and exports and exports.rp_identity then
+        local ok, fullName = pcall(function() return exports.rp_identity:fullName(pid) end)
+        if ok and type(fullName) == "string" and fullName ~= "" then
+            return CivJobsUtil.sanitizeText(fullName, 48, ("Citizen #%d"):format(pid))
+        end
+    end
     if Open77 and Open77.players and type(Open77.players.name) == "function" then
         local ok, name = pcall(Open77.players.name, pid)
         if ok and type(name) == "string" and name ~= "" then
@@ -83,14 +89,21 @@ end
 function J.getWorkEpoch(playerId)
     local pid = tonumber(playerId)
     if not pid then return 0 end
-    return workEpochs[pid] or 0
+    local localEpoch = workEpochs[pid] or 0
+    if J.getMode() == "rp_pack" and exports and exports.rp_jobs then
+        local ok, rpEpoch = pcall(function() return exports.rp_jobs:workEpoch(pid) end)
+        if ok and type(rpEpoch) == "number" then
+            return (localEpoch * 10000) + math.floor(rpEpoch)
+        end
+    end
+    return localEpoch
 end
 
 function J.bumpWorkEpoch(playerId)
     local pid = tonumber(playerId)
     if not pid then return 0 end
     workEpochs[pid] = (workEpochs[pid] or 0) + 1
-    return workEpochs[pid]
+    return J.getWorkEpoch(pid)
 end
 
 function J.clearPlayer(playerId)
@@ -110,8 +123,8 @@ function J.isEligible(playerId, jobId)
     if job.autoDisableOnConflict and job.conflictResource and isResourceRunning(job.conflictResource) then
         return false, "conflict_resource_running:" .. job.conflictResource
     end
-    if J.getMode() == "rp_pack" and exports and exports.rp_jobs then
-        local ok, allowed, reason = pcall(function() return exports.rp_jobs:eligible(pid, jobId) end)
+    if J.getMode() == "rp_pack" and exports and exports.rp_jobs and job.rpJobName then
+        local ok, allowed, reason = pcall(function() return exports.rp_jobs:eligible(pid, { job = job.rpJobName }) end)
         if ok and allowed == false then
             return false, reason or "rp_jobs_ineligible"
         end
@@ -124,7 +137,9 @@ function J.setJobDuty(playerId, jobId, onDuty)
     if not pid or pid <= 0 then return false, "invalid_player" end
     local mode = J.getMode()
     if mode == "rp_pack" and exports and exports.rp_jobs then
-        pcall(function() exports.rp_jobs:setDuty(pid, onDuty == true, "civjobs:" .. tostring(jobId)) end)
+        local job = CivJobsConfig and CivJobsConfig.jobs and CivJobsConfig.jobs[jobId]
+        local req = (job and job.rpJobName) and { job = job.rpJobName } or nil
+        pcall(function() exports.rp_jobs:setDuty(pid, onDuty == true, req) end)
     elseif mode == "opx_infinity" and exports and exports.opx_infinity then
         pcall(function() exports.opx_infinity:setJobDuty(pid, jobId, onDuty == true) end)
     end

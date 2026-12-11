@@ -90,8 +90,13 @@ function IN.applyNeeds(playerId, needsSpec)
     local pid = tonumber(playerId)
     if not pid or type(needsSpec) ~= "table" then return true end
     if isResourceRunning("rp_needs") and exports and exports.rp_needs then
+        local delta = {
+            hunger = needsSpec.hunger,
+            thirst = needsSpec.thirst,
+            fatigue = needsSpec.fatigue,
+        }
         local applied = pcall(function()
-            exports.rp_needs:apply(pid, needsSpec)
+            exports.rp_needs:apply(pid, delta, needsSpec.label or "Street Food")
         end)
         if not applied and needsSpec.itemId then
             pcall(function()

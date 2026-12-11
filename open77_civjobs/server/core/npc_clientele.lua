@@ -419,16 +419,17 @@ function NC.serveClient(playerId, clientId, opts)
         return false, epochErr
     end
 
-    -- Deduct real stall inventory when serving merchant NPCs
-    if client.stallId and client.itemType and client.itemRecord then
+    -- Deduct real stall inventory when serving merchant NPCs (unless pass-tray cook already consumed it)
+    local skipConsume = type(opts) == "table" and opts.skipStockConsume == true
+    if not skipConsume and client.stallId and client.itemType and client.itemRecord then
         local stockRes, stockErr = Stalls().consumeStock(client.stallId, client.itemType, client.itemRecord, 1)
         if not stockRes then
             return false, stockErr or "insufficient_stock"
         end
-        if client.jobId == "stylist" and client.npcId and client.slot
-            and Open77 and Open77.npcs and type(Open77.npcs.setEquipment) == "function" then
-            pcall(Open77.npcs.setEquipment, client.npcId, { [client.slot] = client.itemRecord })
-        end
+    end
+    if client.jobId == "stylist" and client.npcId and client.slot and client.itemRecord
+        and Open77 and Open77.npcs and type(Open77.npcs.setEquipment) == "function" then
+        pcall(Open77.npcs.setEquipment, client.npcId, { [client.slot] = client.itemRecord })
     end
 
     local tier = (type(opts) == "table" and opts.minigameTier) or "standard"

@@ -12,6 +12,7 @@
     panel: null,
     playerState: null,
     catalogPage: { items: [], page: 1, totalPages: 1, total: 0 },
+    lookbookPage: { items: [], page: 1, totalPages: 1, total: 0 },
     cart: {},
     hudTimerId: null
   };
@@ -369,6 +370,7 @@
       tabBtn.classList.add("active");
       el("tab-" + target).classList.add("active");
       if (target === "wholesale") requestCatalogPage(1);
+      if (target === "counter") renderPhase1Counter(appState.playerState);
     });
   });
 
@@ -406,12 +408,402 @@
     }
   });
 
+  function renderPhase1Counter(st) {
+    var root = el("phase1-counter-root");
+    if (!root) return;
+    root.innerHTML = "";
+    if (!st || !st.shift || st.shift.status !== "active") {
+      var off = document.createElement("div");
+      off.className = "empty-state";
+      off.textContent = "Clock in to access live job counter, stylist lookbook, or logistics dispatch.";
+      root.appendChild(off);
+      return;
+    }
+
+    var jobId = st.shift.job_id;
+    var p1 = st.phase1 || {};
+
+    if (jobId === "streetfood" && p1.streetfood) {
+      (p1.streetfood.menu || []).forEach(function (dish) {
+        var card = document.createElement("div");
+        card.className = "order-card";
+        card.innerHTML = "<div><strong>" + String(dish.label) + "</strong> ($" + String(dish.price) +
+          ") | Stock: " + String(dish.ingredientStock) + "</div>";
+        var acts = document.createElement("div");
+        acts.className = "order-actions";
+        var cookBtn = document.createElement("button");
+        cookBtn.className = "btn btn-cyan";
+        cookBtn.textContent = "Grill Dish";
+        cookBtn.addEventListener("click", function () { emitEvent("sfCook", { dishId: dish.id }); });
+        var catBtn = document.createElement("button");
+        catBtn.className = "btn btn-amber";
+        catBtn.textContent = "Box Catering (2x)";
+        catBtn.addEventListener("click", function () { emitEvent("sfCatering", { dishId: dish.id }); });
+        acts.appendChild(cookBtn);
+        acts.appendChild(catBtn);
+        card.appendChild(acts);
+        root.appendChild(card);
+      });
+      (p1.streetfood.passTray || []).forEach(function (entry) {
+        var card = document.createElement("div");
+        card.className = "order-card";
+        card.innerHTML = "<div><strong>Pass Tray: " + String(entry.label) + "</strong> [" +
+          String(entry.qualityLabel) + "] ($" + String(entry.price) + ")</div>";
+        var acts = document.createElement("div");
+        acts.className = "order-actions";
+        if (st.activeNpcClient) {
+          var npcBtn = document.createElement("button");
+          npcBtn.className = "btn btn-amber";
+          npcBtn.textContent = "Serve NPC";
+          npcBtn.addEventListener("click", function () { emitEvent("sfServeNpc", { trayEntryId: entry.trayEntryId }); });
+          acts.appendChild(npcBtn);
+        }
+        card.appendChild(acts);
+        root.appendChild(card);
+      });
+    } else if (jobId === "stylist" && p1.stylist) {
+      var sess = p1.stylist.activeSession;
+      var info = document.createElement("div");
+      info.className = "order-card";
+      info.textContent = sess
+        ? ("Active Fitting Session #" + String(sess.sessionId) + " | Tailored: " + String(Boolean(sess.customTailored)))
+        : "No active player fitting session. ALT+Click a customer near your Fitting Pad to invite.";
+      if (sess) {
+        var acts = document.createElement("div");
+        acts.className = "order-actions";
+        var tailorBtn = document.createElement("button");
+        tailorBtn.className = "btn btn-amber";
+        tailorBtn.textContent = "Tailoring Check";
+        tailorBtn.addEventListener("click", function () { emitEvent("stylistTailor", { sessionId: sess.sessionId }); });
+        var offerBtn = document.createElement("button");
+        offerBtn.className = "btn btn-cyan";
+        offerBtn.textContent = "Send POS Offer";
+        offerBtn.addEventListener("click", function () {
+          emitEvent("stylistOffer", { sessionId: sess.sessionId, commissionRate: 0.15, tip: 0 });
+        });
+        var endBtn = document.createElement("button");
+        endBtn.className = "btn btn-danger";
+        endBtn.textContent = "End Session";
+        endBtn.addEventListener("click", function () { emitEvent("stylistEndSession", { sessionId: sess.sessionId }); });
+        acts.appendChild(tailorBtn);
+        acts.appendChild(offerBtn);
+        acts.appendChild(endBtn);
+        info.appendChild(acts);
+      }
+      root.appendChild(info);
+    } else if (jobId === "retrieval" && p1.retrieval) {
+      var run = p1.retrieval.activeRun;
+      if (run) {
+        var rCard = document.createElement("div");
+        rCard.className = "order-card";
+        rCard.textContent = "Active Haul: " + String(run.title) + " | Loaded: " + String(Boolean(run.loaded));
+        var rActs = document.createElement("div");
+        rActs.className = "order-actions";
+        if (!run.loaded) {
+          var lBtn = document.createElement("button");
+          lBtn.className = "btn btn-amber";
+          lBtn.textContent = "Load Cargo (Minigame)";
+          lBtn.addEventListener("click", function () { emitEvent("retLoad", { runId: run.runId }); });
+          rActs.appendChild(lBtn);
+        } else {
+          var cBtn = document.createElement("button");
+          cBtn.className = "btn btn-cyan";
+          cBtn.textContent = "Unload at Depot";
+          cBtn.addEventListener("click", function () { emitEvent("retComplete", { runId: run.runId }); });
+          rActs.appendChild(cBtn);
+        }
+        rCard.appendChild(rActs);
+        root.appendChild(rCard);
+      } else {
+        (p1.retrieval.manifests || []).forEach(function (m) {
+          var mCard = document.createElement("div");
+          mCard.className = "order-card";
+          mCard.textContent = String(m.title) + " ($" + String(m.payout) + ")";
+          var sBtn = document.createElement("button");
+          sBtn.className = "btn btn-cyan";
+          sBtn.textContent = "Accept Manifest";
+          sBtn.addEventListener("click", function () { emitEvent("retStart", { targetId: m.targetId }); });
+          mCard.appendChild(sBtn);
+          root.appendChild(mCard);
+        });
+      }
+    } else if (jobId === "delivery" && p1.delivery) {
+      var del = p1.delivery.activeDelivery;
+      if (del) {
+        var dCard = document.createElement("div");
+        dCard.className = "order-card";
+        dCard.textContent = "Active Delivery: " + String(del.title) + " | Verified: " + String(Boolean(del.handoffVerified));
+        var dActs = document.createElement("div");
+        dActs.className = "order-actions";
+        if (!del.handoffVerified) {
+          var hBtn = document.createElement("button");
+          hBtn.className = "btn btn-amber";
+          hBtn.textContent = "Scan & Hand-Off";
+          hBtn.addEventListener("click", function () { emitEvent("delHandOff", { deliveryId: del.deliveryId }); });
+          dActs.appendChild(hBtn);
+        }
+        var finBtn = document.createElement("button");
+        finBtn.className = "btn btn-cyan";
+        finBtn.textContent = "Drop on Mat";
+        finBtn.addEventListener("click", function () { emitEvent("delComplete", { deliveryId: del.deliveryId }); });
+        dActs.appendChild(finBtn);
+        dCard.appendChild(dActs);
+        root.appendChild(dCard);
+      } else {
+        (p1.delivery.deliveries || []).forEach(function (d) {
+          var card = document.createElement("div");
+          card.className = "order-card";
+          card.textContent = String(d.title) + " ($" + String(d.payout) + ")";
+          var btn = document.createElement("button");
+          btn.className = "btn btn-cyan";
+          btn.textContent = "Claim Delivery";
+          btn.addEventListener("click", function () { emitEvent("delStart", { targetId: d.targetId }); });
+          card.appendChild(btn);
+          root.appendChild(card);
+        });
+      }
+    } else if (jobId === "utility" && st.phase2 && st.phase2.utility) {
+      var uState = st.phase2.utility;
+      var fault = uState.activeFault;
+      if (fault) {
+        var fCard = document.createElement("div");
+        fCard.className = "order-card";
+        fCard.textContent = "Active Fault: " + String(fault.label) + " ($" + String(fault.payout) + ")";
+        var fActs = document.createElement("div");
+        fActs.className = "order-actions";
+        if (fault.kind === "coop_substation") {
+          var b1 = document.createElement("button");
+          b1.className = "btn btn-amber";
+          b1.textContent = "Lock Terminal #1";
+          b1.addEventListener("click", function () { emitEvent("utilSyncBreaker", { faultId: fault.faultId, terminalIndex: 1 }); });
+          var b2 = document.createElement("button");
+          b2.className = "btn btn-cyan";
+          b2.textContent = "Lock Terminal #2";
+          b2.addEventListener("click", function () { emitEvent("utilSyncBreaker", { faultId: fault.faultId, terminalIndex: 2 }); });
+          fActs.appendChild(b1);
+          fActs.appendChild(b2);
+        } else {
+          var calBtn = document.createElement("button");
+          calBtn.className = "btn btn-cyan";
+          calBtn.textContent = "Calibrate Circuit";
+          calBtn.addEventListener("click", function () { emitEvent("utilCalibrate", { faultId: fault.faultId }); });
+          fActs.appendChild(calBtn);
+        }
+        fCard.appendChild(fActs);
+        root.appendChild(fCard);
+      } else {
+        (uState.faults || []).forEach(function (f) {
+          var card = document.createElement("div");
+          card.className = "order-card";
+          card.textContent = String(f.label) + " [" + String(f.district) + "] ($" + String(f.payout) + ")";
+          var btn = document.createElement("button");
+          btn.className = "btn btn-cyan";
+          btn.textContent = "Accept Fault";
+          btn.addEventListener("click", function () { emitEvent("utilClaim", { faultId: f.faultId }); });
+          card.appendChild(btn);
+          root.appendChild(card);
+        });
+      }
+    } else if (jobId === "cab" && st.phase2 && st.phase2.cab) {
+      var cState = st.phase2.cab;
+      var ctrl = document.createElement("div");
+      ctrl.className = "order-card";
+      ctrl.textContent = "Cab Dispatch: " + (cState.available ? "AVAILABLE FOR HAILS" : "PAUSED");
+      var tBtn = document.createElement("button");
+      tBtn.className = cState.available ? "btn btn-danger" : "btn btn-cyan";
+      tBtn.textContent = cState.available ? "Pause Dispatch" : "Go Available";
+      tBtn.addEventListener("click", function () { emitEvent("cabToggleAvail", { available: !cState.available }); });
+      ctrl.appendChild(tBtn);
+      root.appendChild(ctrl);
+
+      var ride = cState.activeRide;
+      if (ride) {
+        var rCard = document.createElement("div");
+        rCard.className = "order-card";
+        rCard.textContent = "Ride #" + String(ride.rideId) + " [" + String(ride.status) + "] | " +
+          String(Math.round(ride.distanceMeters || 0)) + "m | Fare: $" + String(ride.currentFare || 0);
+        var rActs = document.createElement("div");
+        rActs.className = "order-actions";
+        if (ride.status === "en_route") {
+          var smBtn = document.createElement("button");
+          smBtn.className = "btn btn-amber";
+          smBtn.textContent = "Start Meter";
+          smBtn.addEventListener("click", function () { emitEvent("cabStartMeter", { rideId: ride.rideId }); });
+          rActs.appendChild(smBtn);
+        } else {
+          var crBtn = document.createElement("button");
+          crBtn.className = "btn btn-cyan";
+          crBtn.textContent = "Complete Ride";
+          crBtn.addEventListener("click", function () { emitEvent("cabCompleteRide", { rideId: ride.rideId, tip: 0 }); });
+          rActs.appendChild(crBtn);
+        }
+        var xBtn = document.createElement("button");
+        xBtn.className = "btn btn-danger";
+        xBtn.textContent = "Cancel";
+        xBtn.addEventListener("click", function () { emitEvent("cabCancelRide", { rideId: ride.rideId }); });
+        rActs.appendChild(xBtn);
+        rCard.appendChild(rActs);
+        root.appendChild(rCard);
+      } else {
+        (cState.hails || []).forEach(function (h) {
+          var hCard = document.createElement("div");
+          hCard.className = "order-card";
+          hCard.textContent = "Hail: " + String(h.passengerName) + " -> " + String(h.destLabel);
+          var aBtn = document.createElement("button");
+          aBtn.className = "btn btn-cyan";
+          aBtn.textContent = "Accept Hail";
+          aBtn.addEventListener("click", function () { emitEvent("cabAcceptHail", { hailId: h.hailId }); });
+          hCard.appendChild(aBtn);
+          root.appendChild(hCard);
+        });
+      }
+    } else if (jobId === "industrial" && st.phase3 && st.phase3.industrial) {
+      var iState = st.phase3.industrial;
+
+      // 1. Sanitation Route controls
+      var route = iState.activeRoute;
+      if (route) {
+        var sCard = document.createElement("div");
+        sCard.className = "order-card";
+        sCard.textContent = "Sanitation Route: " + String(route.label) + " | Bags: " +
+          String(route.bags || 0) + "/" + String(route.totalStops || 0);
+        var sActs = document.createElement("div");
+        sActs.className = "order-actions";
+        if ((route.bags || 0) < (route.totalStops || 0)) {
+          var colBtn = document.createElement("button");
+          colBtn.className = "btn btn-amber";
+          colBtn.textContent = "Collect Next Stop";
+          colBtn.addEventListener("click", function () { emitEvent("indCollectDumpster", {}); });
+          sActs.appendChild(colBtn);
+        }
+        if ((route.bags || 0) > 0) {
+          var tipBtn = document.createElement("button");
+          tipBtn.className = "btn btn-cyan";
+          tipBtn.textContent = "Tip at Reclamation";
+          tipBtn.addEventListener("click", function () { emitEvent("indTipWaste", {}); });
+          sActs.appendChild(tipBtn);
+        }
+        sCard.appendChild(sActs);
+        root.appendChild(sCard);
+      } else {
+        (iState.routes || []).forEach(function (rt) {
+          var rtCard = document.createElement("div");
+          rtCard.className = "order-card";
+          rtCard.textContent = "Sanitation: " + String(rt.label) + " (" + String((rt.stops || []).length) + " stops)";
+          var stBtn = document.createElement("button");
+          stBtn.className = "btn btn-cyan";
+          stBtn.textContent = "Start Route";
+          stBtn.addEventListener("click", function () { emitEvent("indStartSanitation", { routeId: rt.id }); });
+          rtCard.appendChild(stBtn);
+          root.appendChild(rtCard);
+        });
+      }
+
+      // 2. Salvage Tools & Scrap Yard
+      var ts = iState.toolState || {};
+      var tools = ts.tools || {};
+      var torch = tools.tool_cutting_torch || { durability: 100, maxDurability: 100 };
+      var pry = tools.tool_crowbar || { durability: 100, maxDurability: 100 };
+      var tCard = document.createElement("div");
+      tCard.className = "order-card";
+      tCard.textContent = "Salvage Kit | Torch: " + String(torch.durability) + "% | Prybar: " +
+        String(pry.durability) + "% | Scrap: " + String(ts.scrapUnits || 0) + " units";
+      var tActs = document.createElement("div");
+      tActs.className = "order-actions";
+      if (torch.durability < torch.maxDurability) {
+        var repT = document.createElement("button");
+        repT.className = "btn btn-amber";
+        repT.textContent = "Repair Torch";
+        repT.addEventListener("click", function () { emitEvent("indRepairTool", { toolId: "tool_cutting_torch" }); });
+        tActs.appendChild(repT);
+      }
+      if (pry.durability < pry.maxDurability) {
+        var repP = document.createElement("button");
+        repP.className = "btn btn-amber";
+        repP.textContent = "Repair Prybar";
+        repP.addEventListener("click", function () { emitEvent("indRepairTool", { toolId: "tool_crowbar" }); });
+        tActs.appendChild(repP);
+      }
+      if ((ts.scrapUnits || 0) > 0) {
+        var sellBtn = document.createElement("button");
+        sellBtn.className = "btn btn-cyan";
+        sellBtn.textContent = "Sell Scrap";
+        sellBtn.addEventListener("click", function () { emitEvent("indSellScrap", {}); });
+        tActs.appendChild(sellBtn);
+      }
+      tCard.appendChild(tActs);
+      root.appendChild(tCard);
+
+      (iState.wrecks || []).forEach(function (w) {
+        var wCard = document.createElement("div");
+        wCard.className = "order-card";
+        wCard.textContent = "Wreck: " + String(w.label) + " [" + String(w.status) + "]";
+        if (w.status === "ready") {
+          var cutBtn = document.createElement("button");
+          cutBtn.className = "btn btn-amber";
+          cutBtn.textContent = "Torch Cut (Minigame)";
+          cutBtn.addEventListener("click", function () { emitEvent("indSalvageCut", { wreckId: w.id, toolId: "tool_cutting_torch" }); });
+          wCard.appendChild(cutBtn);
+        }
+        root.appendChild(wCard);
+      });
+
+      // 3. Vehicle Recovery & Roadside Refuel
+      var rec = iState.activeRecovery;
+      if (rec) {
+        var recCard = document.createElement("div");
+        recCard.className = "order-card";
+        recCard.textContent = "Active Recovery [" + String(rec.kind) + " / " + String(rec.status) + "]: " + String(rec.label);
+        var recActs = document.createElement("div");
+        recActs.className = "order-actions";
+        if (rec.kind === "refuel") {
+          var rfBtn = document.createElement("button");
+          rfBtn.className = "btn btn-cyan";
+          rfBtn.textContent = "Roadside Refuel";
+          rfBtn.addEventListener("click", function () { emitEvent("indRefuel", { callId: rec.callId }); });
+          recActs.appendChild(rfBtn);
+        } else if (rec.status === "claimed") {
+          var whBtn = document.createElement("button");
+          whBtn.className = "btn btn-amber";
+          whBtn.textContent = "Winch Hook (Minigame)";
+          whBtn.addEventListener("click", function () { emitEvent("indWinchHook", { callId: rec.callId }); });
+          recActs.appendChild(whBtn);
+        } else if (rec.status === "loaded") {
+          var delBtn = document.createElement("button");
+          delBtn.className = "btn btn-cyan";
+          delBtn.textContent = "Deliver to Depot";
+          delBtn.addEventListener("click", function () { emitEvent("indDeliverRecovery", { callId: rec.callId }); });
+          recActs.appendChild(delBtn);
+        }
+        recCard.appendChild(recActs);
+        root.appendChild(recCard);
+      } else {
+        (iState.recoveryCalls || []).forEach(function (c) {
+          var cCard = document.createElement("div");
+          cCard.className = "order-card";
+          cCard.textContent = "Recovery [" + String(c.kind) + "]: " + String(c.label);
+          var clBtn = document.createElement("button");
+          clBtn.className = "btn btn-cyan";
+          clBtn.textContent = "Claim Call";
+          clBtn.addEventListener("click", function () { emitEvent("indClaimRecovery", { callId: c.callId }); });
+          cCard.appendChild(clBtn);
+          root.appendChild(cCard);
+        });
+      }
+    }
+  }
+
   // Inbound Lua messages
   bridge.on("civjobs:state", function (st) {
     appState.playerState = st;
     renderMiniHud(st);
     renderAgency(st);
     renderMerchant(st);
+    renderPhase1Counter(st);
+  });
+
+  bridge.on("civjobs:lookbook", function (pageData) {
+    appState.lookbookPage = pageData || { items: [], page: 1, totalPages: 1, total: 0 };
   });
 
   bridge.on("civjobs:ui", function (msg) {

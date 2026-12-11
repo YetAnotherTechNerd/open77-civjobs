@@ -130,6 +130,70 @@ local function onWebUiEvent(ev)
         Open77.net.emitServer("civjobs:npc:serveClient", ev)
     elseif t == "dismissNpcClient" then
         Open77.net.emitServer("civjobs:npc:dismissClient")
+    elseif t == "sfCook" then
+        Open77.net.emitServer("civjobs:streetfood:cookStart", ev)
+    elseif t == "sfServeNpc" then
+        Open77.net.emitServer("civjobs:streetfood:serveNpc", ev)
+    elseif t == "sfCatering" then
+        Open77.net.emitServer("civjobs:streetfood:catering", ev)
+    elseif t == "stylistLookbookPage" then
+        Open77.net.emitServer("civjobs:stylist:lookbookPage", ev)
+    elseif t == "stylistPreview" then
+        Open77.net.emitServer("civjobs:stylist:preview", ev)
+    elseif t == "stylistTailor" then
+        Open77.net.emitServer("civjobs:stylist:tailorStart", ev)
+    elseif t == "stylistOffer" then
+        Open77.net.emitServer("civjobs:stylist:submitOffer", ev)
+    elseif t == "stylistEndSession" then
+        Open77.net.emitServer("civjobs:stylist:endSession", ev)
+    elseif t == "retStart" then
+        Open77.net.emitServer("civjobs:retrieval:start", ev)
+    elseif t == "retLoad" then
+        Open77.net.emitServer("civjobs:retrieval:load", ev)
+    elseif t == "retComplete" then
+        Open77.net.emitServer("civjobs:retrieval:complete", ev)
+    elseif t == "delStart" then
+        Open77.net.emitServer("civjobs:delivery:start", ev)
+    elseif t == "delHandOff" then
+        Open77.net.emitServer("civjobs:delivery:handoff", ev)
+    elseif t == "delComplete" then
+        Open77.net.emitServer("civjobs:delivery:complete", ev)
+    elseif t == "utilClaim" then
+        Open77.net.emitServer("civjobs:utility:claim", ev)
+    elseif t == "utilCalibrate" then
+        Open77.net.emitServer("civjobs:utility:calibrate", ev)
+    elseif t == "utilSyncBreaker" then
+        Open77.net.emitServer("civjobs:utility:syncBreaker", ev)
+    elseif t == "cabToggleAvail" then
+        Open77.net.emitServer("civjobs:cab:setAvailable", ev)
+    elseif t == "cabAcceptHail" then
+        Open77.net.emitServer("civjobs:cab:acceptHail", ev)
+    elseif t == "cabStartMeter" then
+        Open77.net.emitServer("civjobs:cab:startMeter", ev)
+    elseif t == "cabCompleteRide" then
+        Open77.net.emitServer("civjobs:cab:completeRide", ev)
+    elseif t == "cabCancelRide" then
+        Open77.net.emitServer("civjobs:cab:cancelRide", ev)
+    elseif t == "indStartSanitation" then
+        Open77.net.emitServer("civjobs:industrial:startSanitation", ev)
+    elseif t == "indCollectDumpster" then
+        Open77.net.emitServer("civjobs:industrial:collectDumpster", ev)
+    elseif t == "indTipWaste" then
+        Open77.net.emitServer("civjobs:industrial:tipWaste", ev)
+    elseif t == "indSalvageCut" then
+        Open77.net.emitServer("civjobs:industrial:salvageCut", ev)
+    elseif t == "indSellScrap" then
+        Open77.net.emitServer("civjobs:industrial:sellScrap", ev)
+    elseif t == "indRepairTool" then
+        Open77.net.emitServer("civjobs:industrial:repairTool", ev)
+    elseif t == "indClaimRecovery" then
+        Open77.net.emitServer("civjobs:industrial:claimRecovery", ev)
+    elseif t == "indWinchHook" then
+        Open77.net.emitServer("civjobs:industrial:winchHook", ev)
+    elseif t == "indDeliverRecovery" then
+        Open77.net.emitServer("civjobs:industrial:deliverRecovery", ev)
+    elseif t == "indRefuel" then
+        Open77.net.emitServer("civjobs:industrial:refuel", ev)
     elseif t == "focusZone" and ev.pos then
         CivJobsClient.MapBlips.focusLocation(ev.pos)
     end
@@ -164,9 +228,20 @@ local function registerNetListeners()
     Open77.net.on("civjobs:state:sync", function(state)
         latestState = state
         sendToPage("civjobs:state", state)
+        if CivJobsClient.Jobs then
+            for _, mod in pairs(CivJobsClient.Jobs) do
+                if type(mod) == "table" and type(mod.onStateSync) == "function" then
+                    pcall(mod.onStateSync, state)
+                end
+            end
+        end
         if type(state) == "table" and state.openPanel then
             openPanel(state.openPanel)
         end
+    end)
+
+    Open77.net.on("civjobs:stylist:lookbookResult", function(pageData)
+        sendToPage("civjobs:lookbook", pageData)
     end)
 
     Open77.net.on("civjobs:merchant:catalogPageResult", function(pageData)
@@ -257,5 +332,12 @@ if type(AddEventHandler) == "function" then
         end
         CivJobsClient.Context.cleanup()
         CivJobsClient.MapBlips.cleanup()
+        if CivJobsClient.Jobs then
+            for _, mod in pairs(CivJobsClient.Jobs) do
+                if type(mod) == "table" and type(mod.cleanup) == "function" then
+                    pcall(mod.cleanup)
+                end
+            end
+        end
     end)
 end

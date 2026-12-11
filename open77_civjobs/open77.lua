@@ -1,5 +1,5 @@
 resource "open77_civjobs"
-version "0.1.0"
+version "1.0.0"
 open77_version "*"
 auto_start true
 reload_policy "transactional"
@@ -68,6 +68,13 @@ server_scripts {
     "server/core/npc_clientele.lua",
     "server/core/pos.lua",
     "server/core/minigames.lua",
+    "server/jobs/streetfood.lua",
+    "server/jobs/stylist.lua",
+    "server/jobs/retrieval.lua",
+    "server/jobs/delivery.lua",
+    "server/jobs/utility.lua",
+    "server/jobs/cab.lua",
+    "server/jobs/industrial.lua",
     "server/main.lua",
 }
 
@@ -77,6 +84,13 @@ client_scripts {
     "client/core/context.lua",
     "client/core/tent_placement.lua",
     "client/core/minigames.lua",
+    "client/jobs/streetfood.lua",
+    "client/jobs/stylist.lua",
+    "client/jobs/retrieval.lua",
+    "client/jobs/delivery.lua",
+    "client/jobs/utility.lua",
+    "client/jobs/cab.lua",
+    "client/jobs/industrial.lua",
     "client/main.lua",
 }
 

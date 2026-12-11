@@ -143,6 +143,9 @@ function SC.createOrder(playerId, stallId, category, rawItems)
     Persistence().saveSupplyOrder(order)
     Duty().recordActivity(pid, "supply_order_create")
 
+    if Dispatcher() and Dispatcher().complete then
+        Dispatcher().complete(pid, "ret:" .. orderId)
+    end
     if Dispatcher() and Dispatcher().publish then
         Dispatcher().publish({
             contract_id = "ret:" .. orderId,
@@ -211,6 +214,9 @@ function SC.completeRetrieval(playerId, orderId, depotId, bonusMult)
         Reputation().recordCompletion(pid, "retrieval")
     end
 
+    if Dispatcher() and Dispatcher().complete then
+        Dispatcher().complete(pid, "ret:" .. orderId)
+    end
     if Dispatcher() and Dispatcher().publish then
         Dispatcher().publish({
             contract_id = "del:" .. orderId,
@@ -294,6 +300,9 @@ function SC.completeDelivery(playerId, orderId, bonusMult)
 
     if not isSelfDeal then
         Reputation().recordCompletion(pid, "delivery")
+    end
+    if Dispatcher() and Dispatcher().complete then
+        Dispatcher().complete(pid, "del:" .. orderId)
     end
 
     return true, order

@@ -43,6 +43,20 @@ function E.getBalance(playerId, account)
         local ok, bal = pcall(function() return exports.opx_infinity:getBalance(pid, account or "cash") end)
         if ok and type(bal) == "number" then return bal end
     elseif mode == "rp_pack" and exports and exports.rp_economy then
+        if type(exports.rp_economy.walletRead) == "function" then
+            local okW, wRes = pcall(function() return exports.rp_economy:walletRead(pid, account or "cash") end)
+            if okW then
+                if type(wRes) == "number" then return wRes end
+                if type(wRes) == "table" and type(wRes.balance) == "number" then return wRes.balance end
+            end
+        end
+        if account == "bank" and isResourceRunning("rp_bank") and exports.rp_bank then
+            local okB, bRes = pcall(function() return exports.rp_bank:getAccount(pid) end)
+            if okB then
+                if type(bRes) == "number" then return bRes end
+                if type(bRes) == "table" and type(bRes.balance) == "number" then return bRes.balance end
+            end
+        end
         local ok, bal = pcall(function() return exports.rp_economy:getBalance(pid) end)
         if ok and type(bal) == "number" then return bal end
     end

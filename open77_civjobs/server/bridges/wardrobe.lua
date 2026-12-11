@@ -26,6 +26,9 @@ function W.getMode()
     if (cfgMode == "auto" or cfgMode == "opx_infinity") and isResourceRunning("opx_infinity") then
         return "opx_infinity"
     end
+    if isResourceRunning("open77_wardrobe_ui") then
+        return "open77_wardrobe_ui"
+    end
     if isResourceRunning("open77_equipment") then
         return "open77_equipment"
     end
@@ -52,13 +55,30 @@ function W.grantClothingItem(playerId, slotName, itemRecord, pricePaid, stylistK
     return true
 end
 
+local SLOT_TO_SNAKE = {
+    Head = "head",
+    Face = "face",
+    InnerChest = "inner_chest",
+    OuterChest = "outer_chest",
+    Legs = "legs",
+    Feet = "feet",
+    Outfit = "outfit",
+    head = "head",
+    face = "face",
+    inner_chest = "inner_chest",
+    outer_chest = "outer_chest",
+    legs = "legs",
+    feet = "feet",
+    outfit = "outfit",
+}
+
 function W.equipPurchasedItem(playerId, slotName, itemRecord)
     local pid = tonumber(playerId)
-    if not pid or not slotName or not itemRecord then
+    if not pid or not itemRecord then
         return false, "invalid_equip_args"
     end
     if Open77 and Open77.clothing and type(Open77.clothing.equip) == "function" then
-        local ok, err = pcall(Open77.clothing.equip, pid, slotName, itemRecord)
+        local ok, err = pcall(Open77.clothing.equip, pid, itemRecord)
         if ok then return true end
         return false, err
     end
@@ -70,8 +90,15 @@ function W.applyOutfitSlots(playerId, slots)
     if not pid or type(slots) ~= "table" then
         return false, "invalid_outfit_slots"
     end
+    local mapped = {}
+    for slot, record in pairs(slots) do
+        local key = SLOT_TO_SNAKE[slot]
+        if key then
+            mapped[key] = record
+        end
+    end
     if Open77 and Open77.clothing and type(Open77.clothing.set) == "function" then
-        local ok, err = pcall(Open77.clothing.set, pid, slots)
+        local ok, err = pcall(Open77.clothing.set, pid, mapped)
         if ok then return true end
         return false, err
     end

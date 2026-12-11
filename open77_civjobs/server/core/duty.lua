@@ -80,6 +80,16 @@ function Duty.isOnDuty(playerId, jobId)
     return true
 end
 
+function Duty.countOnDuty(jobId)
+    local count = 0
+    for _, shift in pairs(activeShifts) do
+        if shift and shift.status == "active" and (not jobId or shift.job_id == jobId) then
+            count = count + 1
+        end
+    end
+    return count
+end
+
 function Duty.getWorkEpoch(playerId)
     return Identity().getWorkEpoch(playerId)
 end
@@ -199,6 +209,13 @@ function Duty.clockOut(playerId, reason)
     end
     if CivJobs.Core.NpcClientele and CivJobs.Core.NpcClientele.onPlayerClockOut then
         CivJobs.Core.NpcClientele.onPlayerClockOut(pid)
+    end
+    if CivJobs.Jobs then
+        for _, mod in pairs(CivJobs.Jobs) do
+            if type(mod) == "table" and type(mod.onPlayerClockOut) == "function" then
+                pcall(mod.onPlayerClockOut, pid)
+            end
+        end
     end
 
     return true, shift

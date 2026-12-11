@@ -60,7 +60,8 @@ CivJobsConfig = {
         },
     },
 
-    -- 7 Modular Civilian Job Tracks (conflictResource disables cleanly when overlapping rp_* runs)
+    -- 7 Modular Civilian Job Tracks (conflictResource disables cleanly when overlapping rp_* runs;
+    -- optional rpJobName = "<rp_jobs_role>" restricts clock-in to a specific rp_jobs job when set)
     jobOrder = {
         "streetfood",
         "stylist",
@@ -294,6 +295,36 @@ CivJobsConfig = {
             cab        = { enabled = true, requireDeployedTent = false, basePayout = 135, tipMax = 30 },
             industrial = { enabled = true, requireDeployedTent = false, basePayout = 165, tipMax = 25 },
         },
+    },
+
+    utility = {
+        basePayout = 175,
+        coopMultiplier = 1.50,
+        coopSyncWindowSec = 15,
+        maxOpenFaults = 4,
+    },
+
+    cab = {
+        baseFare = 35,
+        farePer100m = 18,
+        minBillableMeters = 100.0,
+        maxTickJumpMeters = 120.0,
+        meterIntervalSec = 2,
+        premierMultiplier = 1.35,
+    },
+
+    industrial = {
+        dumpsterPayout = 65,
+        routeCompletionBonus = 80,
+        salvageScrapValue = 45,
+        wreckRegrowSec = 300,
+        toolRepairCost = 40,
+        towBasePayout = 210,
+        refuelPayout = 95,
+        coopCrewBonus = 1.25,
+        depotDropRadius = 15.0,
+        towMode = "winch_load",
+        maxOpenRecoveryCalls = 4,
     },
 
     ui = {

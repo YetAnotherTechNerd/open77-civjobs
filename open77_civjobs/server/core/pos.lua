@@ -122,6 +122,12 @@ function POS.respondOffer(buyerId, offerId, accepted)
         if offer.interactionId and Open77 and Open77.playerInteractions and type(Open77.playerInteractions.cancel) == "function" then
             pcall(Open77.playerInteractions.cancel, offer.interactionId, "declined")
         end
+        if CivJobs.Jobs and CivJobs.Jobs.StreetFood and CivJobs.Jobs.StreetFood.onPosSettled then
+            CivJobs.Jobs.StreetFood.onPosSettled(offer, false)
+        end
+        if CivJobs.Jobs and CivJobs.Jobs.Stylist and CivJobs.Jobs.Stylist.onPosSettled then
+            CivJobs.Jobs.Stylist.onPosSettled(offer, false)
+        end
         return true, offer
     end
 
@@ -179,6 +185,13 @@ function POS.respondOffer(buyerId, offerId, accepted)
     Duty().recordActivity(offer.sellerId, "pos_sale")
     Duty().addShiftEarnings(offer.sellerId, math.max(0, offer.subtotal - offer.societyCut), offer.tip)
     Reputation().recordCompletion(offer.sellerId, offer.jobId)
+
+    if CivJobs.Jobs and CivJobs.Jobs.StreetFood and CivJobs.Jobs.StreetFood.onPosSettled then
+        CivJobs.Jobs.StreetFood.onPosSettled(offer, true)
+    end
+    if CivJobs.Jobs and CivJobs.Jobs.Stylist and CivJobs.Jobs.Stylist.onPosSettled then
+        CivJobs.Jobs.Stylist.onPosSettled(offer, true)
+    end
 
     return true, offer
 end
